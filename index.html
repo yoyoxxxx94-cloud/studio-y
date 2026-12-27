@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio-Y</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#111111">
+<style>
+body{margin:0;background:#111;color:#fff;font-family:Tahoma,Arial,sans-serif;text-align:center}
+canvas{width:100%;max-height:70vh;object-fit:contain;background:#000;touch-action:none;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:6px}
+button,label,input[type=text]{font:inherit;font-size:15px;padding:8px 10px;border-radius:8px;border:0;background:#2a2a2a;color:#fff}
+.ic{font-size:22px;min-width:46px;padding:8px}
+.on{background:#2e7d32}
+.rec{background:#c62828}
+button:disabled{opacity:.4}
+input[type=file]{display:none}
+#panel{display:none}
+#panel.open{display:block}
+#msg{margin:4px;font-size:14px}
+#menu{display:none;background:#1c1c1c;border:3px solid #4a78c2;border-radius:12px;margin:4px}
+#menu.open{display:block}
+h3{margin:8px 0 0;font-size:17px}
+#stage{position:relative}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:none}
+#ruler{width:94%;height:70px;touch-action:none;display:block;margin:auto;user-select:none}
+#tools{gap:28px;height:64px;flex-wrap:nowrap}
+#tools button{width:64px;height:56px;min-width:64px;flex:none;border-radius:14px;padding:0;display:flex;align-items:center;justify-content:center}
+#tools button[hidden]{display:none}
+#tools #rec{background:#fb8c00}
+#tools #rec.rec{animation:blink 1.2s infinite}
+@keyframes blink{50%{background:#ffb74d}}
+#tools #save{background:#2e7d32}
+#tools #close{background:#c62828}
+canvas{max-height:none}
+@media (orientation:landscape){canvas{max-height:78vh}}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100dvh}
+#stage,#tools,#wave{flex:none}
+#penrow{position:relative;flex:none;display:flex;gap:5px;justify-content:center;align-items:center;margin:4px 4px 0;padding:5px 3px;background:#1c1c1c;border:3px solid #4a78c2;border-bottom:1px solid #333;border-radius:12px 12px 0 0}
+#penrow button{font-size:14px;padding:7px 10px;min-height:36px}
+.has{display:inline-flex}
+.pop{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);gap:5px;padding:6px;background:#222;border:2px solid #d9b45b;border-radius:12px;white-space:nowrap;z-index:5}
+.pop.show{display:flex}
+#colors button{width:36px;padding:0}
+#dot{display:inline-block;width:16px;height:16px;border-radius:50%;background:#e53935;vertical-align:middle}
+#tools{height:52px;padding:4px}
+#tools button{height:46px}
+#menu.open{flex:1;min-height:0;overflow:auto;margin-top:0;border-top:0;border-radius:0 0 12px 12px}
+#menu h3{margin:4px 0 0;font-size:15px}
+#menu .bar{gap:5px;padding:3px}
+#menu button,#menu input[type=text]{font-size:13px;padding:7px 8px}
+#videobar #sound{order:2}
+#ruler{height:auto}
+#wave{display:block;width:96%;height:30px;margin:4px auto 0;background:#222;border-radius:15px}
+#msg{font-size:12px;overflow:hidden}
+body:has(#menu.open) #msg{display:none}
+#stage{margin:18px 8px 0;border:3px solid #d9b45b;border-radius:16px;overflow:hidden;box-shadow:0 0 0 4px #12233f}
+#menu button.soft,#tools #close.soft{background:#f4f4f4;color:#111;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.55),0 0 3px rgba(255,255,255,.25)}
+#menu #wipe{min-width:46px;display:inline-flex;align-items:center;justify-content:center}
+#menu button[hidden]{display:none}
+#tools{height:38px;gap:28px}
+#tools button{width:45px;height:32px;min-width:45px;border-radius:10px}
+#tools button svg{width:20px;height:20px}
+#tools #close.soft{border-radius:10px}
+#menu #wipe{width:46px;min-width:46px}
+#menu #dictate{width:46px}
+#tools #save{background:#8bc34a}
+#tools #rec{background:#ffb74d}
+#tools #rec.rec{animation:blink 1.2s infinite}
+#menu #wipe,#tools #close.soft{box-sizing:border-box}
+#tools #close.soft{background:#f8bbd0}
+#tools button:disabled{opacity:.6}
+@keyframes blink{50%{background:#ffe0b2}}
+#penrow{--ink:#e53935}
+#penrow #penBtn.on,#penrow #arrowBtn.on{box-shadow:inset 0 -5px 0 var(--ink)}
+#colors{padding:4px}
+#strip{width:230px;height:20px;object-fit:fill;border-radius:10px;background:none;touch-action:none}
+#top{flex:none;display:flex;justify-content:space-between;align-items:center;padding:4px 10px 0}
+#top b{color:#d9b45b;font-size:15px}
+#top #update{font-size:12px;padding:4px 10px;border-radius:12px;background:#2e7d32}
+#top #update.new{background:#c62828}
+#stage{margin-top:8px}
+#msg.toast{display:block!important;position:fixed;left:8px;right:8px;bottom:8px;margin:0;padding:8px;background:#333;border-radius:10px;z-index:9}
+</style>
+</head>
+<body>
+<div id="top"><b dir="ltr">Studio-Y</b><button id="update">التحديث رقم 35</button></div>
+<div id="stage"><canvas id="c" width="1280" height="720"></canvas><canvas id="over" width="1280" height="720"></canvas></div>
+<canvas id="wave" width="720" height="60"></canvas>
+<div class="bar" id="tools"><button id="rec" title="تسجيل"></button><button hidden id="pen" class="ic">✏️</button><button hidden id="trim" class="on" title="قص السكوت">✂️</button><button id="save" title="حفظ الفيديو" disabled><svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M10 3h4v9h4l-6 7-6-7h4zM4 20h16v2H4z"/></svg></button><button hidden id="hold" title="إيقاف مؤقت">⏸️</button><button id="close" title="خروج" class="soft"><svg viewBox="0 0 24 24" width="28" height="28" stroke="#111" stroke-width="2" stroke-linecap="round" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="penrow">
+  <button id="hand" class="on" aria-label="تحريك الصورة">✋</button>
+  <button id="penBtn">✏️ قلم</button>
+  <button id="arrowBtn">➤ سهم</button>
+  <span class="has"><span class="pop" id="colors"><canvas id="strip" width="460" height="1" aria-label="ألوان القلم"></canvas></span></span>
+  <button id="undo" aria-label="تراجع">↩️</button>
+  <button id="clear" aria-label="امسح الرسم">🧽</button>
+  <input id="color" type="hidden" value="#e53935">
+</div>
+<div id="menu">
+  <h3 id="name"></h3>
+  <div class="bar" id="videobar" style="display:none">
+    <button id="sound">🔇 اكتم صوت الفيديو</button>
+    <canvas id="ruler" width="660" height="104"></canvas>
+    <span id="time" hidden></span>
+  </div>
+  <div class="bar" id="cellbar">
+    <button id="addImage">🖼️ صورة</button>
+    <button id="addVideo">🎬 فيديو</button>
+    <button id="zoom">🔍 كبّر للشرح</button>
+    <button id="fill">📐 املأ المربع</button>
+    <button id="rotate">🔄 لفّ</button>
+    <button id="zoomIn">➕ تكبير</button>
+    <button id="zoomOut">➖ تصغير</button>
+    <button id="resetView">↺ مثل ما كانت</button>
+    <button id="bgStyle">🧱 شكل الخلفية</button>
+    <button id="tone">🎨 لون الكتابة</button>
+    <span dir="rtl" style="display:flex;gap:4px;align-items:stretch;justify-content:center;flex-basis:100%"><button id="dictate">🎤</button><input id="text" type="text" placeholder="اكتب تحت المربع"><button id="wipe" aria-label="امسح الكلام"><svg viewBox="0 0 24 24" width="22" height="22" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
+    
+    <button id="del" hidden>🗑️ احذف ما فيه</button>
+    
+    <button id="done" hidden>✔️ تم</button>
+  </div>
+</div>
+<div class="bar">
+  <button hidden id="start" class="ic">📷</button>
+  
+  <button hidden id="all">🔲 الكل</button>
+  <button hidden id="grid" class="on">▦ المربعات</button>
+  
+  
+  
+  
+</div>
+<input id="file" type="file">
+<input id="shot" type="file" accept="image/*" capture="environment">
+<p id="msg">Studio-Y — اضغط على أي مربع تظهر خياراته. 📷 للكاميرا.</p>
+<video playsinline id="v" playsinline muted style="display:none"></video>
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d'), video = $('v');
+const W = 1280 / 3, H = 360, MW = W * 2;
+// 0-3 are the four media cells, 4 is under the camera, 'all' is the four joined
+const rects = [[W, 0, W, H], [0, 0, W, H], [W, H, W, H], [0, H, W, H], [W * 2, H, W, H]];
+const names = ['مربع 1', 'مربع 2', 'مربع 3', 'مربع 4', 'مربع 5 (تحت صورتي)'];
+const icons = ['1', '2', '3', '4', '5'];
+const cells = {};
+[0, 1, 2, 3, 4, 'all'].forEach(k => cells[k] = { img: null, video: null, text: '', style: 0, tone: 0, turn: 0, flip: false, fill: false, zoom: 1, px: 0, py: 0 });
+let camHidden = false;
+let big = null, selected = null, stream = null, recorder = null, chunks = [];
+let running = false, penOn = false, strokes = [], stroke = null;
+
+const TONES = [['#4a78c2', '#ffffff'], ['#d9b45b', '#12233f'], ['#f2c9a0', '#12233f']];
+const paintMenu = () => { if (selected !== null && cells[selected]) $('menu').style.borderColor = TONES[cells[selected].tone][0]; };
+// five backgrounds: grey, tiles, blue, beige, gold
+function background(style, x, y, w, h) {
+  ctx.fillStyle = ['#b9bec6', '#c7cbd1', '#4a78c2', '#f2c9a0', '#d9b45b'][style];
+  ctx.fillRect(x, y, w, h);
+  if (style !== 1) return;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = '#aeb3bb';
+  for (let i = 0; i * 60 < w; i++) for (let j = 0; j * 60 < h; j++) if ((i + j) % 2) ctx.fillRect(x + i * 60, y + j * 60, 60, 60);
+  ctx.strokeStyle = '#e4e6ea'; ctx.lineWidth = 2;
+  for (let i = x; i < x + w; i += 60) ctx.strokeRect(i, y, 0, h);
+  for (let j = y; j < y + h; j += 60) ctx.strokeRect(x, j, w, 0);
+  ctx.restore();
+}
+function drawCell(key, x, y, w, h) {
+  const c = cells[key];
+  background(c.style, x, y, w, h);
+  const src = c.video || c.img;
+  if (src) {
+    const sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+    if (sw) {
+      const side = c.turn % 2, k = Math.min(w / (side ? sh : sw), h / (side ? sw : sh));
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      const mx = Math.max(0, (side ? sh : sw) * k * c.zoom - w) / 2 / w;
+      const my = Math.max(0, (side ? sw : sh) * k * c.zoom - h) / 2 / h;
+      c.px = Math.max(-mx, Math.min(mx, c.px));
+      c.py = Math.max(-my, Math.min(my, c.py));
+      ctx.translate(x + w / 2 + c.px * w, y + h / 2 + c.py * h);
+      ctx.scale(c.zoom, c.zoom);
+      if (c.flip) ctx.scale(-1, 1);
+      ctx.rotate(c.turn * Math.PI / 2);
+      ctx.drawImage(src, -sw * k / 2, -sh * k / 2, sw * k, sh * k);
+      ctx.restore();
+    }
+  }
+  if (c.text) {
+    ctx.fillStyle = TONES[c.tone][0]; ctx.beginPath(); ctx.roundRect(x + 10, y + h - 74, w - 20, 58, 14); ctx.fill();
+    ctx.fillStyle = TONES[c.tone][1]; ctx.font = 'bold 32px Tahoma, Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
+    const words = c.text.split(/\s+/);
+    while (words.length > 1 && ctx.measureText(words.join(' ')).width > w - 44) words.shift();
+    ctx.fillText(words.join(' '), x + w / 2, y + h - 45, w - 44);
+  }
+  ctx.strokeStyle = '#9e9e9e'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+}
+
+// thin rounded frame around the whole picture
+function frame() {
+  const g = ctx.createLinearGradient(0, 0, 1280, 720);
+  g.addColorStop(0, '#12233f'); g.addColorStop(0.5, '#284a7a'); g.addColorStop(1, '#12233f');
+  ctx.beginPath(); ctx.rect(0, 0, 1280, 720); ctx.roundRect(14, 14, 1252, 692, 26);
+  ctx.fillStyle = g; ctx.fill('evenodd');
+  ctx.beginPath(); ctx.roundRect(14, 14, 1252, 692, 26);
+  ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 3; ctx.stroke();
+}
+// the approved icon: a presenter at his desk, and a microphone
+function drawPerson(g, x, y, k) {
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.fillStyle = '#f2c9a0'; g.beginPath(); g.arc(0, -30, 30, 0, 7); g.fill();
+  g.fillStyle = '#4a78c2'; g.fill(new Path2D('M-48 48 Q-48 4 0 4 Q48 4 48 48 Z'));
+  g.fillStyle = '#d9b45b'; g.fillRect(-62, 46, 124, 13);
+  g.restore();
+}
+function drawMic(g, x, y, k) {
+  g.save(); g.translate(x, y); g.scale(k, k);
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-17, -52, 34, 68, 17); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round';
+  g.stroke(new Path2D('M-32 -8 q0 42 32 42 q32 0 32 -42 M0 34 v24 M-22 58 h44'));
+  g.restore();
+}
+function render() {
+  if (big === null) [0, 1, 2, 3].forEach(k => drawCell(k, ...rects[k]));
+  else drawCell(big, 0, 0, MW, 720);
+  if (big === 4) { background(0, ...rects[4]); }
+  else drawCell(4, ...rects[4]);
+  ctx.fillStyle = '#fff'; ctx.fillRect(MW, 0, W, H);
+  if (camHidden) {
+    ctx.fillStyle = '#12233f'; ctx.fillRect(MW, 0, W, H);
+    drawMic(ctx, MW + W / 2, H / 2 - 20, 1.3);
+  } else if (video.videoWidth) {
+    const k = Math.max(W / video.videoWidth, H / video.videoHeight), sw = W / k, sh = H / k;
+    ctx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, MW, 0, W, H);
+  }
+  ctx.strokeStyle = '#9e9e9e'; ctx.lineWidth = 4; ctx.strokeRect(MW, 0, W, H);
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 8;
+  for (const s of strokes) {
+    if (s.arrow) { drawArrow(s); continue; }
+    ctx.strokeStyle = s.color; ctx.beginPath();
+    ctx.moveTo(s.points[0].x, s.points[0].y);
+    for (const p of s.points) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  frame();
+  requestAnimationFrame(render);
+}
+
+// an arrow from its tail (a) to its head (b), with a white edge so it shows on any picture
+function drawArrow({ color, a, b }) {
+  const t = Math.atan2(b.y - a.y, b.x - a.x), len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len < 1) return;
+  ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(t);
+  const head = Math.min(44, len * 0.6);
+  ctx.beginPath();
+  [[0, -7], [len - head, -7], [len - head, -24], [len, 0], [len - head, 24], [len - head, 7], [0, 7]].forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.lineWidth = 6; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.fillStyle = color; ctx.fill();
+  ctx.restore();
+}
+
+function point(e) {
+  const r = canvas.getBoundingClientRect();
+  const s = Math.min(r.width / 1280, r.height / 720);
+  return { x: (e.clientX - r.left - (r.width - 1280 * s) / 2) / s,
+           y: (e.clientY - r.top - (r.height - 720 * s) / 2) / s };
+}
+function inside(p, [x, y, w, h]) { return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h; }
+function wire(v) {
+  mixer();
+  if (v.wired) return;
+  const node = audio.createMediaElementSource(v);
+  node.connect(audio.destination); node.connect(mix);
+  v.wired = true;
+}
+function toggle(v) {
+  if (!v.paused) { v.pause(); return; }
+  Object.values(cells).forEach(c => c.video && c.video !== v && c.video.pause());
+  wire(v);
+  v.play();
+  labels();
+}
+function select(key) {
+  selected = key;
+  $('menu').classList.toggle('open', key !== null);
+  if (key === null) return;
+  paintMenu();
+  $('name').textContent = key === 'all' ? '🔲 الكل (المربع الكبير)' : names[key];
+  $('text').value = cells[key].text;
+  $('videobar').style.display = cells[key].video ? '' : 'none';
+  labels();
+  $('zoom').style.display = key === 'all' ? 'none' : '';
+  $('zoom').textContent = big === key ? '↩️ رجوع للمربع' : '⛶ شاشة كاملة';
+}
+let audio = null, mix = null, micNode = null, micOn = true, held = false;
+function mixer() {
+  if (!audio) { audio = new AudioContext(); mix = audio.createMediaStreamDestination(); }
+  if (audio.state === 'suspended') audio.resume();
+}
+function labels() {
+  const v = selected === null || selected === 'me' ? null : cells[selected].video;
+  $('sound').textContent = v && v.muted ? '🔊 شغّل صوت الفيديو' : '🔇 اكتم صوت الفيديو';
+  if (selected !== null && selected !== 'me') $('fill').textContent = cells[selected].zoom > 1 ? '🖼️ الوضع الطبيعي' : '📐 املأ المربع';
+}
+async function openCamera() {
+  mixer();
+  stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: true });
+  video.srcObject = stream;
+  await video.play();
+  stream.getAudioTracks().forEach(t => { t.enabled = micOn; });
+  micNode = audio.createMediaStreamSource(stream);
+  micNode.connect(mix);
+  analyser = audio.createAnalyser(); analyser.fftSize = 64 * 2;
+  micNode.connect(analyser);
+  ear = audio.createAnalyser(); ear.fftSize = 2048;
+  micNode.connect(ear);
+  running = true;
+}
+function closeCamera() {
+  if (micNode) micNode.disconnect();
+  micNode = null; analyser = null; ear = null;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null; running = false;
+}
+let analyser = null;
+const samples = new Uint8Array(64);
+// pulsing red dot and voice waves on my cell, shown only while recording
+function recordingSigns() {
+  const pulse = 14 + 5 * Math.sin(performance.now() / 200);
+  octx.fillStyle = silent ? '#9e9e9e' : '#ff1744'; octx.beginPath(); octx.arc(MW + W / 2, 24, pulse * 0.8, 0, 7); octx.fill();
+}
+// like a voice note: dots enter from the right and travel left, speech shows as bars
+const history = [], wctx = $('wave').getContext('2d');
+const STEP = 13, BEAT = 90;
+let waveCount = 0, wasOn = false;
+function drawWave() {
+  const on = !!recorder && (recorder.state === 'recording' || silent) && !held;
+  const now = performance.now();
+  wctx.clearRect(0, 0, 720, 60);
+  if (on && !wasOn) { history.length = 0; lastBar = now; }
+  wasOn = on;
+  if (!on) {
+    wctx.fillStyle = '#555';
+    for (let x = 20; x < 705; x += STEP) { wctx.beginPath(); wctx.arc(x, 30, 2.5, 0, 7); wctx.fill(); }
+    return;
+  }
+  if (now - lastBar >= BEAT) {
+    lastBar = now;
+    let peak = 0;
+    if (analyser) { analyser.getByteTimeDomainData(samples); peak = samples.reduce((m, x) => Math.max(m, Math.abs(x - 128)), 0); }
+    history.push({ level: Math.min(1, Math.max(0, peak - 3) / 35), big: waveCount++ % 4 === 0 });
+    if (history.length > 56) history.shift();
+  }
+  const slide = Math.min(1, (now - lastBar) / BEAT) * STEP;
+  wctx.fillStyle = '#d9b45b';
+  history.forEach((item, i) => {
+    const x = 706 - (history.length - 1 - i) * STEP - slide;
+    const h = item.level > 0.05 ? 8 + item.level * 44 : (item.big ? 10 : 5);
+    const w = item.level > 0.05 ? 7 : (item.big ? 10 : 5);
+    wctx.beginPath(); wctx.roundRect(x - w / 2, 30 - h / 2, w, h, w / 2); wctx.fill();
+  });
+}
+let lastBar = 0;
+let trim = true, silent = false, quietSince = 0, floor = 0.01, ear = null;
+const wave = new Float32Array(2048);
+// keeps up to 2 seconds of any silence, the rest is left out of the recording
+setInterval(() => {
+  if (!recorder || recorder.state === 'inactive' || held) { silent = false; quietSince = 0; return; }
+  let level = 0;
+  if (ear) { ear.getFloatTimeDomainData(wave); level = Math.sqrt(wave.reduce((t, x) => t + x * x, 0) / wave.length); }
+  floor = level < floor ? level : floor + (level - floor) * 0.002;
+  const videoOn = Object.values(cells).some(c => c.video && !c.video.paused);
+  const talking = level > Math.max(0.012, Math.min(0.05, floor * 3));
+  const now = performance.now();
+  if (!trim || !micOn || videoOn || talking || stroke || penOn) {
+    quietSince = 0;
+    if (silent) { silent = false; if (recorder.state === 'paused') recorder.resume(); }
+  } else {
+    if (!quietSince) quietSince = now;
+    if (!silent && now - quietSince > 2000 && recorder.state === 'recording') { recorder.pause(); silent = true; }
+  }
+}, 40);
+// right column: voice only. left column: live video with voice. one at a time.
+function liveHalves() {
+  octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.direction = 'rtl';
+  const video_on = !!stream && !camHidden, voice_on = !!stream && camHidden;
+  const left = MW + W / 4, right = MW + W * 3 / 4;
+  if (!video_on) {
+    octx.fillStyle = '#12233f'; octx.fillRect(MW + 2, 2, W - 4, H - 4);
+    drawMic(octx, right, 185, 1);
+    drawPerson(octx, left, 185, 1);
+  }
+  [[left, 'فيديو مباشر', video_on], [right, 'صوت فقط', voice_on]].forEach(([x, label, on]) => {
+    octx.fillStyle = on ? '#4a78c2' : 'rgba(80,80,80,.92)';
+    octx.beginPath(); octx.roundRect(x - W / 4 + 10, H - 78, W / 2 - 20, 62, 10); octx.fill();
+    octx.fillStyle = '#fff'; octx.font = 'bold 29px Tahoma';
+    octx.fillText(video_on ? (label === 'صوت فقط' ? '🎤 ' : '👤 ') + label : label, x, H - 46, W / 2 - 28);
+  });
+  octx.strokeStyle = '#d9b45b'; octx.lineWidth = 4;
+  octx.beginPath(); octx.moveTo(MW + W / 2, video_on ? H - 92 : 98); octx.lineTo(MW + W / 2, H - 10); octx.stroke();
+}
+function zoomButton(k) {
+  const c = cells[k], r = rectOf(k);
+  if (!r || (!c.img && !c.video && big !== k)) return null;
+  return [r[0] + 16, r[1] + 16, 140, 80];
+}
+function penButton() { return null; }
+const onPen = p => [0, 1, 2, 3, 4].some(k => { const b = penButton(k); return b && inside(p, b); });
+function rectOf(key) {
+  if (key === 'me') return [MW, 0, W, H];
+  if (key === 4) return big === 4 ? [0, 0, MW, 720] : rects[4];
+  if (big !== null) return key === big ? [0, 0, MW, 720] : null;
+  return key === 'all' ? null : rects[key];
+}
+const over = $('over'), octx = over.getContext('2d');
+const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+// drawn on a separate layer, so the red frame and play signs are never recorded
+function marks() {
+  const box = canvas.getBoundingClientRect();
+  over.style.height = box.height + 'px';
+  octx.clearRect(0, 0, 1280, 720);
+  [0, 1, 2, 3, 4, 'all'].forEach(k => {
+    const r = rectOf(k), v = cells[k].video;
+    if (!r || !v || !v.paused) return;
+    const x = r[0] + r[2] / 2, y = r[1] + r[3] / 2;
+    octx.fillStyle = 'rgba(0,0,0,.6)'; octx.beginPath(); octx.arc(x, y, 55, 0, 7); octx.fill();
+    octx.fillStyle = '#fff'; octx.beginPath(); octx.moveTo(x - 18, y - 28); octx.lineTo(x + 30, y); octx.lineTo(x - 18, y + 28); octx.fill();
+  });
+  octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.fillStyle = '#000';
+  [0, 1, 2, 3, 4, 'all'].forEach(k => {
+    const r = rectOf(k), c = cells[k];
+    if (!r) return;
+    const mid = r[0] + r[2] / 2;
+    if (k !== 'all') {
+      octx.fillStyle = 'rgba(0,0,0,.65)'; octx.fillRect(mid - 24, r[1] + 8, 48, 42);
+      octx.fillStyle = '#fff'; octx.font = 'bold 32px Tahoma'; octx.fillText(icons[k], mid, r[1] + 30);
+    }
+    if (!c.img && !c.video) {
+      octx.fillStyle = '#000'; octx.font = '64px Tahoma';
+      octx.fillText('🖼️', mid - 65, r[1] + r[3] / 2); octx.fillText('📷', mid + 65, r[1] + r[3] / 2);
+    }
+  });
+  liveHalves();
+  [0, 1, 2, 3, 4].forEach(k => {
+    const b = zoomButton(k);
+    if (!b) return;
+    const [x, y, w, h] = b, back = big === k;
+    octx.fillStyle = back ? '#4a78c2' : 'rgba(0,0,0,.7)';
+    octx.beginPath(); octx.roundRect(x, y, w, h, 12); octx.fill();
+    octx.fillStyle = '#fff'; octx.textAlign = 'center'; octx.textBaseline = 'middle'; octx.direction = 'rtl';
+    octx.font = 'bold 30px Tahoma'; octx.fillText(back ? '↩ رجوع' : '⛶ كامل', x + w / 2, y + h / 2);
+  });
+  [0, 1, 2, 3, 4].forEach(k => {
+    const b = penButton(k);
+    if (!b) return;
+    const [x, y, w, h] = b;
+    octx.fillStyle = penOn ? 'rgba(229,57,53,.95)' : 'rgba(0,0,0,.7)';
+    octx.beginPath(); octx.roundRect(x, y, w, h, 12); octx.fill();
+    octx.fillStyle = '#fff'; octx.textAlign = 'center'; octx.textBaseline = 'middle';
+    octx.font = '44px Tahoma'; octx.fillText('✏️', x + w / 2, y + h / 2);
+  });
+  if (recorder && (recorder.state === 'recording' || silent)) recordingSigns();
+  const r = selected === null ? null : rectOf(selected);
+  if (r) { octx.strokeStyle = TONES[selected === 'me' ? 0 : cells[selected].tone][0]; octx.lineWidth = 12; octx.strokeRect(r[0] + 6, r[1] + 6, r[2] - 12, r[3] - 12); }
+  const v = selected === null || selected === 'me' ? null : cells[selected].video;
+  if (v && v.duration) {
+    drawRuler(v);
+    $('time').textContent = clock(v.currentTime) + ' / ' + clock(v.duration);
+  }
+  drawWave();
+  requestAnimationFrame(marks);
+}
+let penMode = 'draw', arrowFrom = [0, -1], penKey = 0;
+const cellAt = p => [0, 1, 2, 3, 4].find(k => { const r = rectOf(k); return r && inside(p, r) && !(big === 4 && k !== 4 && p.x < MW); });
+canvas.onpointerdown = e => {
+  if (!penOn || !e.isPrimary) return;
+  const p = point(e);
+  const at = cellAt(p);
+  if (at !== undefined && (cells[at].img || cells[at].video)) penKey = at;
+  if (penMode === 'move') return;
+  canvas.setPointerCapture(e.pointerId);
+  stroke = penMode === 'arrow' ? { arrow: true, color: $('color').value, a: p, b: p } : { color: $('color').value, points: [p] };
+  strokes.push(stroke);
+};
+canvas.onclick = e => {
+  const p = point(e);
+  if (onPen(p)) { $('pen').onclick(); return; }
+  if (penOn) return;
+  const hit = [0, 1, 2, 3, 4].find(k => { const b = zoomButton(k); return b && inside(p, b) && !(big === 4 && k !== 4 && p.x < MW); });
+  if (hit !== undefined) { show(big === hit ? null : hit); select(hit); return; }
+  let key = null;
+  if (inside(p, [MW, 0, W, H])) key = 'me';
+  else if (inside(p, rects[4])) key = big === 4 ? null : 4;
+  else if (p.x < MW) key = big !== null ? big : ([0, 1, 2, 3].find(k => inside(p, rects[k])) ?? null);
+  if (key === 'me') {
+    select(null);
+    if (held) return;
+    camHidden = p.x >= MW + W / 2;
+    if (!stream && !$('start').disabled) $('start').click();
+    return;
+  }
+  if (key !== null && key === selected && cells[key].img) { select(null); return; }
+  select(key);
+  if (key !== null && key !== 'me' && !cells[key].img && !cells[key].video) {
+    const [x, y, w, h] = rectOf(key), dx = p.x - x - w / 2;
+    if (Math.abs(p.y - y - h / 2) < 60 && Math.abs(dx) < 125) {
+      target = key;
+      const input = $(dx < 0 ? 'file' : 'shot');
+      if (dx < 0) input.accept = 'image/*,video/*';
+      input.value = ''; input.click();
+    }
+  }
+  // one tap starts a video, the next tap stops it
+  if (key !== null && key !== 'me' && cells[key].video) toggle(cells[key].video);
+};
+canvas.onpointermove = e => {
+  if (!stroke || !e.isPrimary) return;
+  if (stroke.arrow) stroke.b = point(e); else stroke.points.push(point(e));
+};
+canvas.onpointerup = canvas.onpointercancel = () => {
+  // a tap with the arrow: its head goes where the finger is, coming from the chosen side
+  if (stroke && stroke.arrow && Math.hypot(stroke.b.x - stroke.a.x, stroke.b.y - stroke.a.y) < 40) {
+    const tip = stroke.a;
+    stroke.b = tip;
+    stroke.a = { x: tip.x + arrowFrom[0] * 100, y: tip.y + arrowFrom[1] * 100 };
+  }
+  stroke = null;
+};
+
+// videos that are not on screen are paused
+function show(next) {
+  big = next;
+  Object.entries(cells).forEach(([k, c]) => {
+    if (!c.video) return;
+    const visible = k === '4' || (big === null ? k !== 'all' : k === String(big));
+    if (!visible) c.video.pause();
+  });
+  $('all').classList.toggle('on', big === 'all');
+  $('grid').classList.toggle('on', big === null);
+}
+$('all').onclick = () => { show('all'); select('all'); };
+$('grid').onclick = () => { show(null); select(null); };
+$('zoom').onclick = () => { show(big === selected ? null : selected); select(selected); };
+$('done').onclick = () => select(null);
+$('text').oninput = () => { if (selected !== null) cells[selected].text = $('text').value.trim(); };
+$('bgStyle').onclick = () => { const c = cells[selected]; c.style = (c.style + 1) % 5; };
+$('tone').onclick = () => { const c = cells[selected]; c.tone = (c.tone + 1) % 3; paintMenu(); };
+$('rotate').onclick = () => { const c = cells[selected]; c.turn = (c.turn + 1) % 4; };
+const current = () => cells[selected] && cells[selected].video;
+function jump(t) { const v = current(); if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, t)); }
+const ruler = $('ruler'), rctx = ruler.getContext('2d');
+function drawRuler(v) {
+  const d = v.duration, x = t => 30 + t / d * 600;
+  rctx.clearRect(0, 0, 660, 104);
+  rctx.fillStyle = '#555'; rctx.fillRect(30, 76, 600, 8);
+  rctx.fillStyle = '#4a78c2'; rctx.fillRect(30, 76, x(v.currentTime) - 30, 8);
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find(n => 600 / d * n >= (d < 100 ? 24 : 58)) || 600;
+  rctx.fillStyle = '#eee'; rctx.font = 'bold 19px Tahoma'; rctx.textAlign = 'center';
+  for (let t = 0; t <= d; t += step) {
+    rctx.fillText(d < 100 ? String(t) : clock(t), x(t), 46);
+    rctx.fillRect(x(t) - 1, 52, 2, 14);
+  }
+  rctx.fillStyle = '#d9b45b'; rctx.beginPath(); rctx.roundRect(x(v.currentTime) - 17, 62, 34, 36, 7); rctx.fill();
+  rctx.fillStyle = '#d9b45b'; rctx.font = 'bold 22px Tahoma'; rctx.direction = 'ltr'; rctx.fillText(clock(v.currentTime) + ' / ' + clock(d), 330, 19);
+}
+// only a finger that starts on the square handle can move it
+let grabbed = null;
+const rulerX = e => { const r = ruler.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 660; };
+ruler.onpointerdown = e => {
+  const v = current();
+  if (!v || !v.duration) return;
+  const offset = 30 + v.currentTime / v.duration * 600 - rulerX(e);
+  if (Math.abs(offset) > 45) return;
+  grabbed = offset;
+  ruler.setPointerCapture(e.pointerId);
+  if (navigator.vibrate) navigator.vibrate(35);
+};
+ruler.onpointermove = e => {
+  const v = current();
+  if (grabbed === null || !v) return;
+  jump((rulerX(e) + grabbed - 30) / 600 * v.duration);
+};
+ruler.onpointerup = ruler.onpointercancel = () => { grabbed = null; };
+ruler.oncontextmenu = e => e.preventDefault();
+function clearMedia(c) {
+  if (c.video) { c.video.pause(); URL.revokeObjectURL(c.video.src); }
+  c.video = null; c.img = null; c.turn = 0; c.flip = false; c.fill = false; c.zoom = 1; c.px = 0; c.py = 0;
+}
+$('del').onclick = () => {
+  const c = cells[selected];
+  clearMedia(c); c.text = ''; c.style = 0; c.tone = 0;
+  select(selected);
+};
+let target = null;
+function pick(accept) { target = selected; $('file').accept = accept; $('file').value = ''; $('file').click(); }
+$('addImage').onclick = () => pick('image/*');
+$('addVideo').onclick = () => pick('video/*');
+$('file').onchange = $('shot').onchange = e => {
+  const file = e.target.files[0], c = cells[target];
+  if (!file) return;
+  clearMedia(c);
+  const url = URL.createObjectURL(file);
+  if (file.type.startsWith('video/')) {
+    c.video = document.createElement('video');
+    c.video.muted = false; c.video.loop = true; c.video.playsInline = true;
+    c.video.preload = 'auto';
+    const v = c.video;
+    v.onloadeddata = () => { v.currentTime = 0.01; };
+    v.src = url;
+    select(target);
+  } else {
+    const img = new Image();
+    img.onload = () => { c.img = img; };
+    img.src = url;
+  }
+};
+$('undo').onclick = () => strokes.pop();
+$('clear').onclick = () => { strokes = []; };
+
+$('start').onclick = async () => {
+  $('start').disabled = true;
+  try {
+    await openCamera();
+    $('rec').disabled = false;
+    $('msg').textContent = 'Studio-Y — جاهز.';
+  } catch (err) {
+    $('msg').textContent = 'ما اشتغلت الكاميرا: ' + err.message;
+    $('start').disabled = false;
+  }
+};
+
+function stopRecording() {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+}
+$('rec').onclick = async () => {
+  if (!stream) { await $('start').onclick(); if (!stream) return; }
+  if (recorder && recorder.state !== 'inactive') { stopRecording(); return; }
+  const out = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...mix.stream.getAudioTracks()]);
+  const type = ['video/mp4;codecs=avc1,mp4a', 'video/webm;codecs=vp9,opus', 'video/webm']
+    .find(t => MediaRecorder.isTypeSupported(t));
+  recorder = new MediaRecorder(out, { mimeType: type, videoBitsPerSecond: 6000000 });
+  chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(chunks, { type }));
+    let n = 1;
+    try { n = +(localStorage.getItem('videoNo') || 0) + 1; localStorage.setItem('videoNo', n); } catch (e) { n = Date.now(); }
+    a.download = 'video-' + n + '.' + (type.startsWith('video/mp4') ? 'mp4' : 'webm');
+    a.click();
+    $('rec').dataset.on = '';
+    $('rec').classList.remove('rec');
+    $('msg').textContent = 'انحفظ الفيديو في التنزيلات.';
+  };
+  recorder.start(1000);
+  $('rec').dataset.on = '';
+  $('rec').classList.add('rec');
+};
+
+$('sound').onclick = () => {
+  const v = current();
+  if (!v) return;
+  wire(v);
+  v.muted = !v.muted;
+  labels();
+};
+$('trim').onclick = () => {
+  trim = !trim;
+  $('trim').textContent = trim ? '✂️' : '✂️';
+  $('trim').classList.toggle('on', trim);
+};
+$('fill').onclick = () => {
+  const c = cells[selected];
+  c.px = 0; c.py = 0;
+  setZoom(c, c.zoom > 1 ? 1 : fillZoom(selected));
+};
+// releases camera and mic so another app can use them; pictures and recording stay
+$('hold').onclick = async () => {
+  if (!held) {
+    held = true;
+    Object.values(cells).forEach(c => c.video && c.video.pause());
+    if (recorder && recorder.state === 'recording') recorder.pause();
+    closeCamera();
+    $('hold').textContent = '▶️';
+    $('hold').classList.add('on');
+    $('rec').disabled = false;
+    $('msg').textContent = 'متوقف مؤقتاً: المايك والكاميرا مقفلين، تقدر تتكلم في مكان ثاني.';
+    return;
+  }
+  $('hold').disabled = true;
+  try {
+    if (!$('start').disabled) { held = false; }
+    else {
+      await openCamera();
+      held = false;
+      if (recorder && recorder.state === 'paused') recorder.resume();
+      $('rec').disabled = false;
+    }
+    $('hold').textContent = '⏸️';
+    $('hold').classList.remove('on');
+    $('msg').textContent = 'Studio-Y — رجعنا.';
+  } catch (err) {
+    $('msg').textContent = 'المايك أو الكاميرا مشغولة، اقفل المكالمة واضغط متابعة.';
+  }
+  $('hold').disabled = false;
+};
+$('close').onclick = () => {
+  if (!confirm('خروج نهائي؟ الصور والفيديوهات اللي في المربعات بتنمسح.')) return;
+  stopRecording();
+  Object.values(cells).forEach(c => c.video && c.video.pause());
+  closeCamera();
+  held = false;
+  $('hold').textContent = '⏸️';
+  $('hold').classList.remove('on');
+  $('start').disabled = false; $('rec').disabled = false;
+  $('msg').textContent = 'انطفت الكاميرا والمايك. تقدر تقفل الصفحة.';
+  window.close();
+};
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !stream || !stream.getTracks().some(t => t.readyState === 'ended')) return;
+  closeCamera();
+  try { await openCamera(); }
+  catch (err) { $('msg').textContent = 'الكاميرا ما رجعت، اضغط إيقاف مؤقت ثم متابعة.'; }
+});
+// one orange button: start, pause (frees camera and mic), continue
+const startRecording = $('rec').onclick;
+const active = () => !!recorder && recorder.state !== 'inactive';
+$('rec').onclick = () => (held || active()) ? $('hold').onclick() : startRecording();
+$('save').onclick = () => {
+  stopRecording();
+  held = false;
+  $('hold').textContent = '⏸️';
+  $('hold').classList.remove('on');
+  $('start').disabled = false;
+};
+setInterval(() => {
+  const running_now = active() && !held;
+  if ($('rec').dataset.on !== String(running_now)) {
+    $('rec').dataset.on = String(running_now);
+    $('rec').innerHTML = running_now ? '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>' : '<svg viewBox="0 0 24 24" width="30" height="30" fill="#fff"><path d="M7 4l13 8-13 8z"/></svg>';
+  }
+  $('rec').classList.toggle('rec', running_now);
+  $('save').disabled = !active();
+}, 150);
+const only = (attr, chosen) => document.querySelectorAll('[' + attr + ']').forEach(x => x.classList.toggle('on', x === chosen));
+function setPen(mode) {
+  penOn = mode !== null;
+  if (mode) penMode = mode;
+  stroke = null;
+  $('hand').classList.toggle('on', !penOn);
+  $('penBtn').classList.toggle('on', penOn && penMode === 'draw');
+  $('arrowBtn').classList.toggle('on', penOn && penMode === 'arrow');
+}
+const popup = id => { $('colors').classList.toggle('show', id === 'colors'); };
+$('penBtn').onclick = () => {
+  const off = penOn && penMode === 'draw';
+  setPen(off ? null : 'draw'); popup(off ? null : 'colors');
+};
+$('arrowBtn').onclick = () => {
+  const off = penOn && penMode === 'arrow';
+  setPen(off ? null : 'arrow'); popup(off ? null : 'colors');
+};
+// black, grey, white at both ends, the other colours blended between them
+const strip = $('strip'), sx = strip.getContext('2d', { willReadFrequently: true });
+const shades = sx.createLinearGradient(0, 0, strip.width, 0);
+['#000000', '#808080', '#ffffff', '#ff8fb1', '#e53935', '#fb8c00', '#fdd835', '#8bc34a', '#00a651', '#00bcd4', '#1e63d6', '#8e24aa', '#ffffff', '#808080', '#000000']
+  .forEach((c, i, all) => shades.addColorStop(i / (all.length - 1), c));
+sx.fillStyle = shades; sx.fillRect(0, 0, strip.width, 1);
+function pick(e) {
+  const r = strip.getBoundingClientRect();
+  const x = Math.max(0, Math.min(strip.width - 1, Math.round((e.clientX - r.left) / r.width * strip.width)));
+  const colour = '#' + [...sx.getImageData(x, 0, 1, 1).data].slice(0, 3).map(n => n.toString(16).padStart(2, '0')).join('');
+  $('color').value = colour;
+  $('penrow').style.setProperty('--ink', colour);
+}
+strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); pick(e); };
+strip.onpointermove = e => { if (strip.hasPointerCapture(e.pointerId)) pick(e); };
+strip.onpointerup = () => setTimeout(() => popup(null), 350);  // close late, so the tap does not reach the button under it
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.has')) popup(null); });
+// a tap anywhere outside closes the options box
+document.addEventListener('click', e => {
+  if (selected !== null && !e.target.closest('#menu, #stage, #tools, input, label')) select(null);
+});
+// finger on a picture or video: drag to move it, two fingers to enlarge or shrink
+const fingers = new Map();
+let gesture = null, swallow = false;
+const clampZoom = z => Math.max(1, Math.min(8, z));
+// back at normal size: centred again
+function setZoom(c, z) { c.zoom = clampZoom(z); if (c.zoom < 1.02) { c.zoom = 1; c.px = 0; c.py = 0; } labels(); }
+function fillZoom(key) {
+  const c = cells[key], src = c.video || c.img, r = rectOf(key);
+  if (!src || !r) return 1;
+  let sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+  if (c.turn % 2) [sw, sh] = [sh, sw];
+  const a = r[2] / sw, b = r[3] / sh;
+  return Math.max(a, b) / Math.min(a, b) || 1;
+}
+const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+canvas.addEventListener('pointerdown', e => {
+  if (e.isPrimary) { fingers.clear(); gesture = null; swallow = false; }
+  if (penOn && penMode !== 'move') return;
+  const p = point(e);
+  if (!fingers.size) {
+    const key = [0, 1, 2, 3, 4].find(k => { const r = rectOf(k); return r && inside(p, r) && !(big === 4 && k !== 4 && p.x < MW) && (cells[k].img || cells[k].video); });
+    const b = key === undefined ? null : zoomButton(key);
+    if (key === undefined || (b && inside(p, b))) return;
+    gesture = { key, rect: rectOf(key), start: p, moved: false };
+  }
+  if (!gesture) return;
+  canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, p);
+  if (fingers.size === 2) { gesture.span = spread(); gesture.zoom = cells[gesture.key].zoom; gesture.moved = true; }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!gesture || !fingers.has(e.pointerId)) return;
+  const p = point(e), old = fingers.get(e.pointerId), c = cells[gesture.key], [, , w, h] = gesture.rect;
+  if (!gesture.moved && Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) < 12 * 1280 / canvas.clientWidth) return;
+  gesture.moved = true;
+  fingers.set(e.pointerId, p);
+  if (fingers.size === 2) { if (gesture.span > 0) setZoom(c, gesture.zoom * spread() / gesture.span); }
+  else {
+    c.px = Math.max(-2, Math.min(2, c.px + (p.x - old.x) / w));
+    c.py = Math.max(-2, Math.min(2, c.py + (p.y - old.y) / h));
+  }
+});
+const release = e => {
+  if (!fingers.delete(e.pointerId)) return;
+  if (gesture && gesture.moved) swallow = true;
+  if (!fingers.size) gesture = null;
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+// a drag is not a tap
+const tapped = canvas.onclick;
+let lastTap = 0, lastKey;
+canvas.onclick = e => {
+  if (swallow) { swallow = false; return; }
+  const p = point(e), now = performance.now();
+  const key = [0, 1, 2, 3, 4].find(k => { const r = rectOf(k); return r && inside(p, r); });
+  // two quick taps: back to normal size
+  if (!penOn && key !== undefined && key === lastKey && now - lastTap < 350) setZoom(cells[key], 1);
+  lastTap = now; lastKey = key;
+  tapped(e);
+};
+$('zoomIn').onclick = () => { const c = cells[selected]; setZoom(c, c.zoom * 1.2); };
+$('zoomOut').onclick = () => { const c = cells[selected]; setZoom(c, c.zoom / 1.2); };
+$('resetView').onclick = () => { const c = cells[selected]; c.zoom = 1; c.px = 0; c.py = 0; c.turn = 0; c.fill = false; labels(); };
+// speak and the words are written on the chosen cell
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ear2 = null, listening = null, reopen = false;
+function dictateLabel() {
+  $('dictate').textContent = listening !== null ? '⏹️' : '🎤';
+  $('dictate').classList.toggle('on', listening !== null);
+}
+async function stopDictation() {
+  if (listening === null) return;
+  listening = null;
+  if (ear2) { ear2.onresult = ear2.onend = null; ear2.stop(); }
+  dictateLabel();
+  if (reopen && !held && !stream) { try { await openCamera(); } catch (e) { $('start').disabled = false; } }
+  reopen = false;
+}
+function startDictation() {
+  if (!Speech) { $('msg').textContent = 'هذا المتصفح ما يدعم الإملاء، استخدم مايك لوحة المفاتيح.'; return; }
+  const key = selected;
+  // the microphone can serve one thing at a time, so pause the recording first
+  if (recorder && recorder.state !== 'inactive' && !held) $('hold').onclick();
+  else if (stream) { reopen = true; closeCamera(); }
+  listening = key;
+  dictateLabel();
+  let base = cells[key].text;
+  const listen = () => {
+    let heard = '';
+    ear2 = new Speech();
+    ear2.lang = 'ar-SA';
+    ear2.interimResults = true;
+    ear2.continuous = false;
+    ear2.onresult = e => {
+      if (listening !== key) return;
+      heard = [...e.results].map(r => r[0].transcript).join(' ');
+      cells[key].text = (base + ' ' + heard).trim();
+      if (selected === key) { $('text').value = cells[key].text; $('text').scrollLeft = -$('text').scrollWidth; }
+    };
+    ear2.onerror = e => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      $('msg').textContent = 'الإملاء ما اشتغل (' + e.error + '). تأكد من الإنترنت وإذن المايك.';
+      stopDictation();
+    };
+    ear2.onend = () => {
+      base = (base + ' ' + heard).trim();
+      if (listening === key) listen();
+    };
+    ear2.start();
+  };
+  listen();
+}
+$('dictate').onclick = () => listening !== null ? stopDictation() : startDictation();
+// closing the options or recording again ends dictation
+const chooseCell = select;
+select = key => { if (listening !== null && key !== listening) stopDictation(); chooseCell(key); };
+const recordTap = $('rec').onclick;
+$('rec').onclick = async () => { if (listening !== null) { reopen = false; await stopDictation(); } return recordTap(); };
+// saving also frees the microphone and camera
+const saveTap = $('save').onclick;
+$('save').onclick = () => { saveTap(); closeCamera(); };
+// leaving the page frees them too (not while choosing a file)
+let picking = 0;
+document.addEventListener('click', e => { if (e.target === $('file') || e.target === $('shot')) picking = Date.now(); }, true);
+['file', 'shot'].forEach(id => $(id).addEventListener('change', () => { picking = 0; }));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden || Date.now() - picking < 180000) return;
+  if (listening !== null) { reopen = false; stopDictation(); }
+  if (recorder && recorder.state !== 'inactive') { if (!held) $('hold').onclick(); }
+  else if (stream) { closeCamera(); $('start').disabled = false; }
+});
+// a tap on the written words highlights all of them; the X removes them
+$('text').addEventListener('focus', () => setTimeout(() => $('text').select(), 50));
+$('text').addEventListener('click', () => $('text').select());
+$('wipe').onclick = () => {
+  stopDictation();
+  $('text').value = '';
+  $('text').dispatchEvent(new Event('input'));
+};
+// the options box never closes: it stays on the last chosen square
+const keepOpen = select;
+select = key => { if (key !== null) keepOpen(key); };
+select(0);
+// the hand moves the picture: choosing it turns the pen and arrow off, and the other way round
+$('hand').onclick = () => { popup(null); setPen(null); };
+render();
+marks();
+
+// version button: green when up to date, red when a newer one is published
+const VERSION = 35;
+let latest = VERSION;
+function label() {
+  const fresh = latest > VERSION;
+  $('update').classList.toggle('new', fresh);
+  $('update').textContent = fresh ? '⬇️ تحديث جديد رقم ' + latest + ' — اضغط' : '✅ محدّث — التحديث رقم ' + VERSION;
+}
+async function check() {
+  try { latest = (await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json()).version; } catch (e) {}
+  label();
+}
+$('update').onclick = async () => {
+  await check();
+  if (latest <= VERSION) return;
+  if (!confirm('التحديث يعيد فتح البرنامج، وتروح الصور والمقاطع اللي داخله وأي تسجيل ما انحفظ. نكمل؟')) return;
+  if (window.caches) for (const k of await caches.keys()) if (k.startsWith('studio-y-')) await caches.delete(k);
+  const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+  if (reg) await reg.unregister();
+  location.reload();
+};
+check();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// messages appear for a few seconds
+let toastTimer;
+new MutationObserver(() => {
+  $('msg').classList.add('toast');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('msg').classList.remove('toast'), 4000);
+}).observe($('msg'), { childList: true, characterData: true, subtree: true });
+</script>
+</body>
+</html>
